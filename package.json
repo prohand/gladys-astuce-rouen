@@ -2,7 +2,7 @@
   "name": "gladys-astuce-rouen",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant integration: next metro, TEOR and bus departures of the Astuce network in Rouen, in real time.",
   "type": "module",
   "main": "index.js",
   "scripts": {

@@ -1,12 +1,17 @@
 # Astuce Rouen
 
-Next metro, TEOR and bus departures in Rouen
+Next metro, TEOR and bus departures of the Astuce network (Rouen) in Gladys, in real time.
 
-_Intégration Astuce Rouen pour Gladys Assistant._
+_Prochains passages du métro, du TEOR et des bus Astuce à Rouen, en temps réel, dans Gladys._
+
+- One **departure board** device per line and direction at your stations: minutes before the next and following departures, destination, current disruption.
+- Real time from the official GTFS-RT feeds of the network, completed by the GTFS timetable (all operators: TCAR, TAE, TNI).
+- Scene triggers (disruption started/ended, departure delayed), scene actions (next departures with a ready-to-send summary, refresh) and a dashboard widget.
+- Data: [Astuce open data](https://transport.data.gouv.fr/datasets/donnees-statiques-et-temps-reel-du-reseau-astuce-metropole-rouen-normandie), Open Licence 2.0 — no account, no API key.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 
-> Status: in development. Follow the progress in the [issues](https://github.com/prohand/gladys-astuce-rouen/issues).
+> Independent project, not affiliated with Métropole Rouen Normandie nor with the network operators. Follow the progress in the [issues](https://github.com/prohand/gladys-astuce-rouen/issues).
 
 ## Install
 

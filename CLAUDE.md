@@ -16,8 +16,8 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/app.test.js              # one file
+node --test --test-name-pattern "widget"  # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+index.js                          SDK wiring only: SDK client + AstuceService + createApp, then connect()
+src/app.js                        handlers (registered before connect()), refresh loop, scene events
+src/astuce.js                     Astuce open data client: timetable (cached in /data) and GTFS-RT feeds
+src/gtfs/                         GTFS parsing without dependencies: zip, csv, time zones, static, realtime (protobuf)
+src/departures.js                 next departures of a board (real time + timetable), alerts of a board
+src/devices/departureBoard.js     the departure board device (one per line + direction at a station)
+src/triggers.js                   scene triggers (manifest `scene_triggers`): disruptions, delays
+src/actions.js                    manifest actions (Configuration screen buttons)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/i18n.js                       texts shown by the code, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/en.md, docs/fr.md, de, es    user documentation, re-hosted by Gladys (mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+test/helpers/fixtures.js          a tiny Astuce network (GTFS zip) and GTFS-RT feeds encoded for the tests
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 

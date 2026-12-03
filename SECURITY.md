@@ -24,7 +24,9 @@ once users can update.
 
 ## Scope
 
-In scope: the code of this repository and the Docker image it publishes.
+In scope: the code of this repository and the Docker image it publishes. The
+integration stores no credential: it only reads the public open data of the
+Astuce network, and writes nothing but its timetable cache under `/data`.
 
 Out of scope: Gladys Assistant itself (report to
 [GladysAssistant/Gladys](https://github.com/GladysAssistant/Gladys/security)) and

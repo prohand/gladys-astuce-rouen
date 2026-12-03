@@ -7,7 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { DEVICE_BLUEPRINTS, SCENE_TRIGGER_KEYS } from '../src/devices/index.js';
+import { SCENE_TRIGGER_KEYS } from '../src/triggers.js';
+import { MANIFEST_ACTIONS } from '../src/actions.js';
 import { SCENE_ACTIONS } from '../src/scenes.js';
 import { WIDGETS } from '../src/widgets.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
@@ -29,15 +30,14 @@ const allFields = [
   ...(manifest.widgets ?? []).flatMap((widget) => widget.settings ?? []),
 ];
 
-// Actions registered outside the blueprints (see index.js).
-const REGISTRY_LEVEL_ACTIONS = ['identify'];
-
 // Manifest fields older Gladys releases reject as unknown, with the first
 // release accepting them. The store validator refuses a manifest whose
 // `gladys_version` minimum is lower: these tests catch it before a release.
 const CAPABILITY_FIELDS = ['scene_triggers', 'scene_actions', 'widgets'];
 const CAPABILITY_MIN_GLADYS_VERSION = [5, 1, 0];
 const CATEGORIES_MIN_GLADYS_VERSION = [4, 86, 0];
+const COUNTRIES_MIN_GLADYS_VERSION = [5, 3, 0];
+const LANGUAGES = ['en', 'fr', 'de', 'es'];
 
 const keysOf = (list) => (list ?? []).map((entry) => entry.key);
 
@@ -58,12 +58,16 @@ function isAtLeast(version, required) {
 }
 
 test('every manifest action has a registered handler', () => {
-  const handled = new Set([
-    ...DEVICE_BLUEPRINTS.flatMap((bp) => Object.keys(bp.actions ?? {})),
-    ...REGISTRY_LEVEL_ACTIONS,
-  ]);
-  for (const action of manifest.actions ?? []) {
-    assert.ok(handled.has(action.key), `manifest action "${action.key}" has no handler`);
+  const declared = keysOf(manifest.actions);
+  for (const key of declared) {
+    assert.equal(
+      typeof MANIFEST_ACTIONS[key],
+      'function',
+      `manifest action "${key}" has no handler`,
+    );
+  }
+  for (const key of Object.keys(MANIFEST_ACTIONS)) {
+    assert.ok(declared.includes(key), `handler "${key}" is not declared in actions`);
   }
 });
 
@@ -82,7 +86,7 @@ test('declaring catalog categories requires Gladys >= 4.86.0', () => {
 
 test('declaring scene triggers, scene actions or widgets requires Gladys >= 5.1.0', () => {
   const declared = CAPABILITY_FIELDS.filter((field) => manifest[field] !== undefined);
-  assert.ok(declared.length > 0, 'the template demonstrates the capability fields');
+  assert.ok(declared.length > 0, 'the integration declares the capability fields');
   assert.ok(
     isAtLeast(minGladysVersion(), CAPABILITY_MIN_GLADYS_VERSION),
     `${declared.join(', ')} requires gladys_version >= 5.1.0, got "${manifest.gladys_version}"`,
@@ -135,7 +139,7 @@ test('config_schema defaults stay consistent with DEFAULT_CONFIG', () => {
 
 test('section fields are purely presentational', () => {
   const sections = manifest.config_schema.filter((f) => f.type === 'section');
-  assert.ok(sections.length > 0, 'the template demonstrates at least one section block');
+  assert.ok(sections.length > 0, 'the configuration starts with a section block');
   for (const section of sections) {
     // A section stores NO value: declaring `required`, `default` or
     // `placeholder` on it rejects the manifest, and its key must never leak
@@ -160,7 +164,7 @@ test('section fields are purely presentational', () => {
 
 test('dynamic selects declare a source and no static options', () => {
   const dynamicSelects = allFields.filter((f) => f.source !== undefined);
-  assert.ok(dynamicSelects.length > 0, 'the template demonstrates a dynamic select');
+  assert.ok(dynamicSelects.length > 0, 'the boards are picked with a dynamic select');
   for (const field of dynamicSelects) {
     assert.equal(field.source, 'devices', 'the only core-defined source in V1 is "devices"');
     assert.equal(
@@ -196,9 +200,74 @@ test('the catalog description holds 10 to 100 characters per language', () => {
 test('field placeholders are multi-language objects', () => {
   // Like `label` and `description`: a plain string rejects the manifest.
   const withPlaceholder = allFields.filter((f) => f.placeholder !== undefined);
-  assert.ok(withPlaceholder.length > 0, 'the template demonstrates a placeholder');
+  assert.ok(withPlaceholder.length > 0, 'the text fields carry a placeholder');
   for (const field of withPlaceholder) {
     assert.equal(typeof field.placeholder, 'object', `field "${field.key}": placeholder`);
     assert.ok(field.placeholder.en, `field "${field.key}": placeholder needs an English text`);
+  }
+});
+
+// Every multi-language text of the manifest, with its path.
+function multiLanguageTexts(value, path = 'manifest') {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => multiLanguageTexts(item, `${path}[${index}]`));
+  }
+  if (value === null || typeof value !== 'object') return [];
+  if (typeof value.en === 'string') return [{ path, text: value }];
+  return Object.entries(value).flatMap(([key, child]) =>
+    multiLanguageTexts(child, `${path}.${key}`),
+  );
+}
+
+test('every manifest text exists in English, French, German and Spanish', () => {
+  const texts = multiLanguageTexts(manifest);
+  assert.ok(texts.length > 50);
+  for (const { path, text } of texts) {
+    for (const language of LANGUAGES) {
+      assert.ok(
+        typeof text[language] === 'string' && text[language].trim().length > 0,
+        `${path}.${language} is missing`,
+      );
+    }
+  }
+});
+
+test('the integration only uses the Astuce cloud open data, in France', () => {
+  assert.deepEqual(manifest.transports, ['cloud']);
+  assert.deepEqual(manifest.countries, ['FR']);
+  assert.ok(
+    isAtLeast(minGladysVersion(), COUNTRIES_MIN_GLADYS_VERSION),
+    `countries requires gladys_version >= 5.3.0, got "${manifest.gladys_version}"`,
+  );
+  // Cloud only: no "prefer local" toggle to read.
+  assert.ok(!('GLADYS_PREFER_LOCAL' in DEFAULT_CONFIG));
+});
+
+test('every scene event key is declared as a field or a variable of its trigger', async () => {
+  // Keys not declared are dropped by the core: the test catches a typo.
+  const { createTriggerTracker } = await import('../src/triggers.js');
+  const tracker = createTriggerTracker();
+  const input = {
+    deviceId: 'ext:test:departures:x',
+    context: { line: 'Métro', station: 'Théâtre des Arts', direction: 'Métro → Georges Braque' },
+    departures: [
+      { tripId: 'T', realtime: true, delay: 600, minutes: 3, headsign: 'Braque', clock: '08:03' },
+    ],
+    alertsAvailable: true,
+    delayThresholdMinutes: 5,
+  };
+  const alert = { id: 'A', header: 'Grève', description: '' };
+  const events = [
+    ...tracker.update({ ...input, alerts: [] }),
+    ...tracker.update({ ...input, alerts: [alert] }),
+    ...tracker.update({ ...input, alerts: [] }),
+  ];
+  assert.deepEqual(events.map((e) => e.key).sort(), [...SCENE_TRIGGER_KEYS].sort());
+  for (const { key, data } of events) {
+    const trigger = manifest.scene_triggers.find((t) => t.key === key);
+    const declared = [...keysOf(trigger.fields), ...keysOf(trigger.variables)];
+    for (const dataKey of Object.keys(data)) {
+      assert.ok(declared.includes(dataKey), `${key}: "${dataKey}" is not declared`);
+    }
   }
 });

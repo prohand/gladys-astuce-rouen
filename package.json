@@ -1,6 +1,6 @@
 {
   "name": "gladys-astuce-rouen",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Gladys Assistant integration: next metro, TEOR and bus departures of the Astuce network in Rouen, in real time.",
   "type": "module",
